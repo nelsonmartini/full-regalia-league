@@ -4,6 +4,11 @@
 
 ## Status
 
+- **SHIPPED (2026-10-11): Two fun confirm-modal nudges on Picks — an "Other" conference warning, and a "hot team" callout for a live 3+ ATS cover streak.** Neil, picking up the backlogged idea from 2026-10-09: "add a funny pop up box... for when someone picks a game in the 'Other' conference... are you sure? that might not be a good idea" and "something for when someone picks a team that is 'hot' — won against the spread 3 times in a row." Confirmed via `AskUserQuestion`: the hot-team nudge reuses the exact same confirm-modal component as the warning, just a celebratory message instead.
+  - `js/picks.js`: `showConfirmModal(message, options)` now takes an optional `{title, confirmLabel, cancelLabel}` (defaulting to the original "Change this pick?" copy, so the existing call site needed no changes) — `picks.html`'s modal title div got an id so it's settable. Two new helpers, `otherConferenceWarning()` and `hotTeamNudge()`, each return `null` (no nudge) or a `{message, title, confirmLabel, cancelLabel}` object; checked in the chip click handler right before the existing "change this pick?" confirm, for spread picks only (an Over/Under pick has no single team to check). `hotTeamNudge()` reuses `computeTeamGameLog`/`computeTeamStreak` (`js/team-stats.js`, now also loaded on `picks.html`) — the exact same ATS streak Team Trends already shows, just checked at the moment of picking. A few rotating lines per nudge for variety, hardcoded directly in `js/picks.js` (no separate CMS in this app).
+  - Verified via Playwright: an Other-conference pick pops the warning (cancelling aborts the pick, confirming completes it); a team on a live 3-game cover streak pops the celebratory nudge with the correct team/streak count; an ordinary pick (neither) selects immediately with no modal at all (10/10).
+  - Bumped service worker cache to `full-regalia-shell-v139`.
+
 - **SHIPPED (2026-10-11): Ice Cold is now a pure real-time mirror of Fire; retired from the weekly Awards card, replaced by Early Bird.** Neil: Ice Cold's old "won last FINAL week, suppressed if currently hot" model kept causing real confusion (DON showing frost moments into a live 4-hit streak; Emily/Calli reports) — "it's been too confusing." Confirmed via `AskUserQuestion`: make it always-current like Fire (live miss-streak instead of live hit-streak), and replace its old slot in the weekly Awards card with **Early Bird** — the mirror of Buzzer Beater (furthest-ahead-of-kickoff save instead of closest).
   - `js/season-data.js`: new `computeCurrentMissStreak(picks)`, the exact mirror of the existing `computeCurrentStreak` (walks backward from the most recent pick, breaks on anything but a miss). `computeStandings()` now attaches `.iceStreak` right alongside `.streak` (Fire), same data, same place. `awardIconsHtml()` reads `player.iceStreak >= 3` directly — no more `.isIceCold`/`.iceColdStreak` flags, no suppression logic; Fire and Ice are naturally mutually exclusive now since a player's most recent pick is either a hit or a miss, never both.
   - `js/awards.js`: `computeAwardsForWeek` drops the `longestMissStreak`/`iceCold` computation entirely, adds `earlyBird` (exact mirror of the existing `buzzer` block — max gap-from-kickoff instead of min). `reigningAwardWinners()` now returns `{ dumbass }` only. `renderWeeklyAwards` swaps the Ice Cold row for `🐦 Early Bird`, with a new `formatEarlyBirdGap()` (same minute/hour formatting as `formatBuzzerGap`, extended with a day-scale step since a furthest-ahead save can span days).
@@ -2082,16 +2087,11 @@
    candidates when this gets picked up: higher win %, more total hits, or
    longest current streak — needs Neil's input on which, then applied as a
    secondary sort key before the "T-N" display logic.
-9. **Funny confirmation pop-ups on certain picks (2026-10-09, Neil), not
-   built yet.** Idea raised alongside the Fire/Ice hero + Picks-analytics-link
-   work above, explicitly deferred to next up rather than built this round.
-   Example given: picking a team from the "Other" conference prompts
-   something like "Are you sure about that, dumb dumb?" Needs scoping before
-   building: which pick patterns trigger a joke prompt (Other-conference
-   pick; a big underdog; picking against a team you've lost on all season;
-   others?), whether it's a one-time confirm (must tap through) or just a
-   toast/aside that doesn't block saving, and where the joke-text list lives
-   (hardcoded array vs. something Neil can edit without a code change).
+9. **Done (2026-10-11):** funny confirmation pop-ups on certain picks — see
+   Status above. Two triggers shipped: an Other-conference pick, and a
+   "hot team" pick (3+ ATS cover streak). Both reuse the existing
+   change-pick confirm modal (now with overridable title/button text),
+   tap-through (not a toast), lines hardcoded directly in `js/picks.js`.
 
 ## Living checklist
 

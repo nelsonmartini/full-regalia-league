@@ -607,13 +607,19 @@ function renderWeekPickerList(container, regaliaWeeks, selectedIndex, currentInd
  * cursive title, rounded card) rather than a generic OS dialog box. Single
  * shared overlay in picks.html (#confirm-modal-overlay); resolves true/false
  * once the user picks a button, same calling convention as confirm() so the
- * one call site just adds an `await`. */
-function showConfirmModal(message) {
+ * one call site just adds an `await`. Title/button labels default to the
+ * original "change this pick?" copy so that one call site needs no changes;
+ * the Other-conference/hot-team nudges below (Neil, 2026-10-11) pass their
+ * own, since "Change & save" wouldn't make sense for either of those. */
+function showConfirmModal(message, { title = "Change this pick?", confirmLabel = "Change & save", cancelLabel = "Cancel" } = {}) {
   return new Promise((resolve) => {
     const overlay = document.getElementById("confirm-modal-overlay");
     const confirmBtn = document.getElementById("confirm-modal-confirm");
     const cancelBtn = document.getElementById("confirm-modal-cancel");
+    document.getElementById("confirm-modal-title").textContent = title;
     document.getElementById("confirm-modal-message").textContent = message;
+    confirmBtn.textContent = confirmLabel;
+    cancelBtn.textContent = cancelLabel;
     overlay.style.display = "flex";
 
     function cleanup(result) {
@@ -634,6 +640,64 @@ function showConfirmModal(message) {
     cancelBtn.addEventListener("click", onCancel);
     overlay.addEventListener("click", onOverlayClick);
   });
+}
+
+// Two fun nudges on a spread pick (Neil, 2026-10-11), both using
+// showConfirmModal above so they look/feel exactly like the existing
+// "change this pick?" prompt. A few rotating lines each for variety —
+// plain hardcoded arrays, same as every other bit of copy in this app
+// (there's no separate CMS to put them in).
+const OTHER_CONFERENCE_LINES = [
+  "That team's in the 'Other' conference. Are you sure? That might not be a good idea...",
+  "Betting on an Other-conference team? Bold move. Sure about this?",
+  "Nobody's ever heard of this conference. You sure you want to do this?",
+  "Living dangerously with an Other-conference pick. Lock it in anyway?",
+];
+function hotTeamLines(teamLabel, streakCount) {
+  return [
+    `🔥 ${teamLabel} has covered ${streakCount} straight! Riding the hot hand?`,
+    `🔥 ${teamLabel} is on fire — ${streakCount} covers in a row. Lock it in?`,
+    `${teamLabel}'s on a ${streakCount}-game cover streak. Smart money or bandwagon? Either way, lock it in?`,
+  ];
+}
+function randomOf(lines) {
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+/** Returns a confirm() call's options for the Other-conference warning, or
+ * null if this pick doesn't need one — only spread picks have a single
+ * team to check (teamGroupLabel, js/pick-utils.js — "Other" is the
+ * NCAA-outside-Power-4 fallback; NFL only falls back to it if the live
+ * ESPN divisions fetch itself failed, a rare edge case, not a real
+ * grouping). */
+function otherConferenceWarning(value, sport, nflDivisions) {
+  if (value.type !== "spread") return null;
+  if (teamGroupLabel(sport, value.team, nflDivisions) !== "Other") return null;
+  return {
+    message: randomOf(OTHER_CONFERENCE_LINES),
+    title: "Other conference pick",
+    confirmLabel: "Pick it anyway",
+    cancelLabel: "Let me reconsider",
+  };
+}
+
+/** Returns a confirm() call's options for the hot-team nudge, or null if
+ * this team isn't currently on a 3+ cover streak (computeTeamGameLog/
+ * computeTeamStreak, js/team-stats.js — same ATS streak Team Trends
+ * already shows, just checked at the moment of picking instead of browsed
+ * to separately). `allGames` is the full season (not just this week's
+ * pickable slate) so the streak reflects the team's real recent form. */
+function hotTeamNudge(value, sport, allGames) {
+  if (value.type !== "spread") return null;
+  const gameLog = computeTeamGameLog(allGames, value.team, sport);
+  const streak = computeTeamStreak(gameLog);
+  if (!streak || streak.type !== "hit" || streak.count < 3) return null;
+  return {
+    message: randomOf(hotTeamLines(value.team, streak.count)),
+    title: "🔥 Hot team!",
+    confirmLabel: "Lock it in",
+    cancelLabel: "Pick something else",
+  };
 }
 
 async function initPicksPage() {
@@ -931,6 +995,17 @@ async function initPicksPage() {
     const weekKey = sportWeeks[sport];
     const games = gamesBySport[sport].filter((g) => weekBucketKey(g) === weekKey);
     const game = games.find((g) => g.id === gameId);
+
+    // Fun nudges (Neil, 2026-10-11) -- checked before the isChange confirm
+    // below, so cancelling either one skips straight out without also
+    // asking "are you sure you want to change your pick." Other-conference
+    // takes priority if a pick somehow triggers both (rare) — only one
+    // confirm shown per click either way.
+    const nudge = otherConferenceWarning(value, sport, nflDivisions) || hotTeamNudge(value, sport, allGames);
+    if (nudge) {
+      const proceed = await showConfirmModal(nudge.message, nudge);
+      if (!proceed) return;
+    }
 
     // Replace whatever was previously filling this (sport, week, category) slot.
     const slots = slotsForSportWeek(currentPicks, sport, weekKey);

@@ -1,6 +1,6 @@
 // Minimal service worker — exists so the site is installable ("Add to Home Screen")
 // and shell pages still open if the connection drops. Not caching live data.
-const CACHE = "full-regalia-shell-v138";
+const CACHE = "full-regalia-shell-v139";
 const SHELL = [
   "./",
   "./index.html",
