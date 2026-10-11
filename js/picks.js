@@ -801,17 +801,18 @@ async function initPicksPage() {
   // done [here too], for when the respective player is selected to be
   // picking?"), reflecting whoever's currently selected in the picker —
   // recomputed on every player switch via updatePersonalization() above.
-  // `gradedAllForAwards`/`reigningAwards` are league-wide and don't depend
-  // on which player is selected, so they're only recomputed when
-  // loadAndRenderStatus() below refreshes allPicksRows, not on every switch.
+  // Both moods are real-time mirrors of each other (Neil, 2026-10-11 — the
+  // old "won last FINAL week" Ice Cold model caused real confusion), so
+  // this only needs the selected player's OWN graded picks — `gradedAllForAwards`
+  // (every player, graded) is kept around just so a player switch doesn't
+  // need a re-fetch; only refreshed when loadAndRenderStatus() below
+  // refreshes allPicksRows.
   let gradedAllForAwards = [];
-  let reigningAwards = { dumbass: new Set(), iceCold: new Map() };
   function updateMoodVignette() {
     const name = select.value;
     const playerGraded = gradedAllForAwards.filter((gp) => gp.player_name === name && gp.result);
-    const fireStreak = computeCurrentStreak(playerGraded);
-    const isFire = fireStreak >= 3;
-    const isIceCold = reigningAwards.iceCold.has(name) && !isFire;
+    const isFire = computeCurrentStreak(playerGraded) >= 3;
+    const isIceCold = computeCurrentMissStreak(playerGraded) >= 3;
     const vignette = document.getElementById("mood-vignette");
     vignette.classList.toggle("mood-vignette--fire", isFire);
     vignette.classList.toggle("mood-vignette--ice", isIceCold);
@@ -1044,7 +1045,6 @@ async function initPicksPage() {
     statusSummary.innerHTML = "<span>Loading who's picked…</span>";
     allPicksRows = await loadAllPicks();
     gradedAllForAwards = gradeSeasonPicks(allPicksRows, allGames);
-    reigningAwards = reigningAwardWinners(computeAllWeeklyAwards(gradedAllForAwards, allGames));
     updateMoodVignette();
     const statusList = computeWeekStatus(allPicksRows, sportWeeks);
     const submittedCount = statusList.filter((s) => s.total === expectedPickTotal(sportWeeks)).length;

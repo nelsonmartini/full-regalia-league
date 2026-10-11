@@ -18,17 +18,18 @@ function streakBadgeHtml(streak) {
   return streak >= 3 ? `<span class="streak-badge" title="${streak} hits in a row">🔥${streak}</span>` : "";
 }
 
-/** The current Dumbass/Ice Cold icons next to a name — `player.isDumbass`/
- * `.isIceCold`/`.iceColdStreak` are attached by the calling page
- * (index.html/standings.html) from reigningAwardWinners() (js/awards.js)
- * before render, same pattern `.rank`/`.tied`/`.streak` already use. Same
- * emoji Awards itself uses for these two, so it reads as the same award
- * rather than a new symbol. Ice Cold shows its miss-streak count (mirrors
- * the 🔥 streak badge); Dumbass doesn't — it's a single-week award with
- * nothing to count. */
+/** The current Dumbass/Ice Cold icons next to a name. `player.isDumbass` is
+ * attached by the calling page (index.html/standings.html) from
+ * reigningAwardWinners() (js/awards.js) — a genuine weekly award, rotates
+ * once a week is final. `player.iceStreak` comes straight from
+ * computeStandings() below (computeCurrentMissStreak, mirroring `.streak`'s
+ * own computeCurrentStreak) — Ice Cold is real-time now, not a past week's
+ * trophy, so there's no "is" flag to check, just the live streak length.
+ * Same emoji Awards/the streak badge already use, so it reads as the same
+ * symbol rather than a new one. */
 function awardIconsHtml(player) {
   const dumbass = player.isDumbass ? `<span title="Current Dumbass of the Week">🤡</span>` : "";
-  const iceCold = player.isIceCold ? `<span title="${player.iceColdStreak} misses in a row">🥶${player.iceColdStreak}</span>` : "";
+  const iceCold = player.iceStreak >= 3 ? `<span title="${player.iceStreak} misses in a row">🥶${player.iceStreak}</span>` : "";
   return dumbass || iceCold ? `<span class="standings-award-icons">${dumbass}${iceCold}</span>` : "";
 }
 
@@ -119,7 +120,7 @@ function computeStandings(gradedPicks, players) {
     entry.picks.push(gp);
   }
   const sorted = [...byName.values()]
-    .map((e) => ({ ...e, winPct: e.graded ? (e.hits / e.graded) * 100 : 0, streak: computeCurrentStreak(e.picks) }))
+    .map((e) => ({ ...e, winPct: e.graded ? (e.hits / e.graded) * 100 : 0, streak: computeCurrentStreak(e.picks), iceStreak: computeCurrentMissStreak(e.picks) }))
     .sort((a, b) => b.points - a.points);
 
   // Ties shown as ties ("T-1", "T-3"), not silently broken by whatever
@@ -152,6 +153,20 @@ function computeCurrentStreak(picks) {
   let streak = 0;
   for (const p of sorted) {
     if (p.result !== "hit") break;
+    streak++;
+  }
+  return streak;
+}
+
+/** The exact mirror of computeCurrentStreak, for misses — Ice Cold's live
+ * streak (Neil, 2026-10-11: the old "won last FINAL week" model caused
+ * real confusion, so it's now always-current, same as Fire, no "which week
+ * is final" lookup involved at all). A push or a hit both end it. */
+function computeCurrentMissStreak(picks) {
+  const sorted = [...picks].filter((p) => p.snapshot?.date).sort((a, b) => new Date(b.snapshot.date) - new Date(a.snapshot.date));
+  let streak = 0;
+  for (const p of sorted) {
+    if (p.result !== "miss") break;
     streak++;
   }
   return streak;

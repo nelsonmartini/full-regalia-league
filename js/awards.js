@@ -57,17 +57,16 @@ function computeAwardsForWeek(weekPicks, regaliaWeek) {
         if (gapMs < 0) return best; // saved after kickoff shouldn't happen (DB blocks it), skip defensively
         return !best || gapMs < best.gapMs ? { pick: p, gapMs } : best;
       }, null);
-    // Longest run of consecutive misses that week, in kickoff order — a
-    // separate stat from raw miss COUNT (Dumbass of the Week): 4 misses
-    // spread across the week reads differently than 4 in a row.
-    const byKickoff = [...picks].sort((a, b) => new Date(a.snapshot.date) - new Date(b.snapshot.date));
-    let longestMissStreak = 0;
-    let run = 0;
-    for (const p of byKickoff) {
-      run = p.result === "miss" ? run + 1 : 0;
-      longestMissStreak = Math.max(longestMissStreak, run);
-    }
-    return { name, hits, misses, biggestDog, buzzer, longestMissStreak };
+    // Early Bird: the mirror of Buzzer Beater above — largest gap instead
+    // of smallest, i.e. whoever locked in a pick furthest ahead of kickoff.
+    const earlyBird = picks
+      .filter((p) => p.updated_at)
+      .reduce((best, p) => {
+        const gapMs = new Date(p.snapshot.date) - new Date(p.updated_at);
+        if (gapMs < 0) return best;
+        return !best || gapMs > best.gapMs ? { pick: p, gapMs } : best;
+      }, null);
+    return { name, hits, misses, biggestDog, buzzer, earlyBird };
   });
 
   // Every award returns an ARRAY of tied winners, not a single pick — a
@@ -91,8 +90,9 @@ function computeAwardsForWeek(weekPicks, regaliaWeek) {
   const minBuzzerGap = withBuzzer.length ? Math.min(...withBuzzer.map((s) => s.buzzer.gapMs)) : null;
   const buzzerBeater = minBuzzerGap != null ? withBuzzer.filter((s) => s.buzzer.gapMs === minBuzzerGap) : [];
 
-  // A single miss isn't a "streak" — require at least 2 in a row.
-  const iceCold = topTied("longestMissStreak", 2);
+  const withEarlyBird = stats.filter((s) => s.earlyBird);
+  const maxEarlyBirdGap = withEarlyBird.length ? Math.max(...withEarlyBird.map((s) => s.earlyBird.gapMs)) : null;
+  const earlyBird = maxEarlyBirdGap != null ? withEarlyBird.filter((s) => s.earlyBird.gapMs === maxEarlyBirdGap) : [];
 
   return {
     regaliaWeekNumber: regaliaWeek.regaliaWeekNumber,
@@ -109,7 +109,7 @@ function computeAwardsForWeek(weekPicks, regaliaWeek) {
     nostradamus: topTied("hits"),
     bigDawg,
     buzzerBeater,
-    iceCold,
+    earlyBird,
   };
 }
 
@@ -137,28 +137,33 @@ function computeAllWeeklyAwards(gradedPicks, games) {
   });
 }
 
-/** Whoever's currently "holding" Dumbass/Ice Cold, for the small icon next
- * to a name in Standings (Home + standings.html) — Neil: these "rotate one
- * each week is final." Deliberately the most recent FINAL week, not
- * whatever computeAllWeeklyAwards considers "current" — a week still in
- * progress could still flip who's winning, so the badge only moves once a
- * week is actually locked in (isRegaliaWeekFinal, js/pick-utils.js), same
- * reasoning the Home Awards card's own "Final" badge already uses. Returns
- * an empty set/map (not null) so callers never need a null-check.
- * `iceCold` is a Map of name -> longestMissStreak (shown as a count next to
- * the icon, like the fire streak badge); `dumbass` stays a plain Set since
- * it's a single-week award with no count to show. */
+/** Whoever's currently "holding" Dumbass, for the small icon next to a name
+ * in Standings (Home + standings.html) — Neil: this "rotates once a week is
+ * final." Deliberately the most recent FINAL week, not whatever
+ * computeAllWeeklyAwards considers "current" — a week still in progress
+ * could still flip who's winning, so the badge only moves once a week is
+ * actually locked in (isRegaliaWeekFinal, js/pick-utils.js), same reasoning
+ * the Home Awards card's own "Final" badge already uses. Returns an empty
+ * set (not null) so callers never need a null-check.
+ *
+ * Ice Cold used to live here too, exactly like Dumbass — but that "won last
+ * FINAL week, suppressed if currently hot" model caused repeated real
+ * confusion (Neil, 2026-10-11: "it's been too confusing"), since a player
+ * could be visibly on a live hot streak while still flagged from a stale
+ * week. Ice Cold is now a pure real-time mirror of the Fire streak instead
+ * — see computeCurrentMissStreak (js/season-data.js), computed directly
+ * from a player's own picks, no "which week is final" lookup needed at
+ * all. Its old slot in the weekly Awards card was replaced by Early Bird
+ * (the mirror of Buzzer Beater — furthest-ahead-of-kickoff save instead of
+ * closest). */
 function reigningAwardWinners(allAwards) {
   const finalWeeks = allAwards.filter((w) => isRegaliaWeekFinal(w));
   const latest = finalWeeks[finalWeeks.length - 1];
-  if (!latest) return { dumbass: new Set(), iceCold: new Map() };
-  return {
-    dumbass: new Set(latest.dumbass.map((w) => w.name)),
-    iceCold: new Map(latest.iceCold.map((w) => [w.name, w.longestMissStreak])),
-  };
+  if (!latest) return { dumbass: new Set() };
+  return { dumbass: new Set(latest.dumbass.map((w) => w.name)) };
 }
 
-const AWARD_CATEGORIES = ["dumbass", "nostradamus", "bigDawg", "buzzerBeater", "iceCold"];
+const AWARD_CATEGORIES = ["dumbass", "nostradamus", "bigDawg", "buzzerBeater", "earlyBird"];
 
 /** How many times has each player won each award, across every week in
  * `allWeeklyAwards`? Every tied winner in a week counts toward their own
@@ -169,7 +174,7 @@ function computeAwardCareerCounts(allWeeklyAwards) {
   for (const week of allWeeklyAwards) {
     for (const cat of AWARD_CATEGORIES) {
       for (const winner of week[cat]) {
-        if (!counts[winner.name]) counts[winner.name] = { dumbass: 0, nostradamus: 0, bigDawg: 0, buzzerBeater: 0, iceCold: 0 };
+        if (!counts[winner.name]) counts[winner.name] = { dumbass: 0, nostradamus: 0, bigDawg: 0, buzzerBeater: 0, earlyBird: 0 };
         counts[winner.name][cat]++;
       }
     }
@@ -182,6 +187,19 @@ function formatBuzzerGap(gapMs) {
   if (mins < 60) return `${mins} min before kickoff`;
   const hours = Math.round(mins / 60);
   return `${hours} hr before kickoff`;
+}
+
+/** Same shape as formatBuzzerGap, extended with a day-scale step — Early
+ * Bird's "furthest ahead of kickoff" gap can span days (confirmed a pick
+ * saved 5+ days early is common), unlike Buzzer Beater's closest-save gap,
+ * which never needs to. */
+function formatEarlyBirdGap(gapMs) {
+  const mins = Math.round(gapMs / 60000);
+  if (mins < 60) return `${mins} min before kickoff`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours} hr before kickoff`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} before kickoff`;
 }
 
 /** "Sean", "Sean & Emma", or "Sean, Emma & Michaela" — used wherever an
@@ -250,7 +268,7 @@ function simpleAwardRow(icon, label, category, winners, detail, careerCounts, al
 
   const history = awardHistoryLines(allWeeklyAwards, category, (week) => {
     const w = week[category][0];
-    return statKey === "misses" ? `${w.misses} miss${w.misses === 1 ? "" : "es"}` : statKey === "hits" ? `${w.hits} hit${w.hits === 1 ? "" : "s"}` : `${w.longestMissStreak} in a row`;
+    return statKey === "misses" ? `${w.misses} miss${w.misses === 1 ? "" : "es"}` : `${w.hits} hit${w.hits === 1 ? "" : "s"}`;
   });
 
   if (compact) {
@@ -346,7 +364,6 @@ function renderWeeklyAwards(allWeeklyAwards, { compact = false } = {}) {
 
   const dumbassMisses = current.dumbass[0]?.misses ?? 0;
   const nostradamusHits = current.nostradamus[0]?.hits ?? 0;
-  const iceColdStreak = current.iceCold[0]?.longestMissStreak ?? 0;
 
   const rows = [
     // "Dumbass" not "Dumbass of the Week" -- the card title already reads
@@ -366,7 +383,7 @@ function renderWeeklyAwards(allWeeklyAwards, { compact = false } = {}) {
       (w) => `${w.biggestDog.pick.team} +${w.biggestDog.pick.line}` // plain text for the history list
     ),
     perWinnerAwardRow("⏰", "Buzzer Beater", "buzzerBeater", current.buzzerBeater, (w) => formatBuzzerGap(w.buzzer.gapMs), careerCounts, allWeeklyAwards, compact),
-    simpleAwardRow("🥶", "Ice Cold", "iceCold", current.iceCold, `${iceColdStreak} in a row`, careerCounts, allWeeklyAwards, "longestMissStreak", compact),
+    perWinnerAwardRow("🐦", "Early Bird", "earlyBird", current.earlyBird, (w) => formatEarlyBirdGap(w.earlyBird.gapMs), careerCounts, allWeeklyAwards, compact),
   ].filter(Boolean);
 
   if (rows.length === 0) return '<div class="empty-state">Not enough graded picks yet to hand out awards.</div>';

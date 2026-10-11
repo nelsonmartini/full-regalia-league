@@ -118,7 +118,6 @@
 <script src="js/grading.js"></script>
 <script src="js/team-stats.js"></script>
 <script src="js/season-data.js"></script>
-<script src="js/awards.js"></script>
 <script>
   (async function () {
     const params = new URLSearchParams(location.search);
@@ -398,19 +397,14 @@
 
       // Ambient Fire/Ice Cold screen-edge vignette (Neil, 2026-10-09, then
       // redesigned same day: "could we just make it look like the screen is
-      // frozen on the perimeter?" — moved from a glow behind the header
-      // card to a full-viewport frost/ember vignette, `#mood-vignette`,
-      // fixed-position so it stays put while scrolling). Award winners are
-      // relative to the WHOLE league that week, so this needs every
-      // player's graded picks, not just this page's own player-scoped
-      // `graded` — same reigningAwardWinners() pattern index.html/
-      // standings.html already use, and the same "suppress Ice Cold while
-      // visibly on a live streak" rule just shipped there, so this page
-      // never shows both moods — or a stale one — at once.
-      const gradedAll = gradeSeasonPicks(picksRows, games);
-      const reigning = reigningAwardWinners(computeAllWeeklyAwards(gradedAll, games));
+      // frozen on the perimeter?" — a full-viewport frost/ember vignette,
+      // `#mood-vignette`, fixed-position so it stays put while scrolling).
+      // Both moods are real-time mirrors of each other now (Neil,
+      // 2026-10-11 — the old "won last FINAL week" Ice Cold model caused
+      // real confusion), computed purely from this player's own picks —
+      // no league-wide data or "which week is final" lookup needed at all.
       const isFire = fireStreak >= 3;
-      const isIceCold = reigning.iceCold.has(name) && !isFire;
+      const isIceCold = computeCurrentMissStreak(graded) >= 3;
       document.getElementById("mood-vignette").classList.toggle("mood-vignette--fire", isFire);
       document.getElementById("mood-vignette").classList.toggle("mood-vignette--ice", isIceCold);
 

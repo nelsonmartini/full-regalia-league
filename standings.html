@@ -105,18 +105,13 @@
 
       const graded = gradeSeasonPicks(picksRows, games);
       const standings = computeStandings(graded, LEAGUE_PLAYERS);
-      // Whoever's currently holding Dumbass/Ice Cold — same reigning-winner
-      // logic (and "only rotates once a week is final" rule) as Home's
-      // Awards card (js/awards.js's reigningAwardWinners).
+      // Whoever's currently holding Dumbass — same reigning-winner logic
+      // (and "only rotates once a week is final" rule) as Home's Awards
+      // card (js/awards.js's reigningAwardWinners). Ice Cold is real-time
+      // now (computeStandings already attached .iceStreak), no lookup here.
       const reigning = reigningAwardWinners(computeAllWeeklyAwards(graded, games));
       for (const p of standings) {
         p.isDumbass = reigning.dumbass.has(p.name);
-        // Suppress a stale "won Ice Cold last week" badge once a player is
-        // visibly on a hot streak again (same rule/threshold as index.html —
-        // see the comment there for why Fire and Ice Cold could otherwise
-        // show at once).
-        p.isIceCold = reigning.iceCold.has(p.name) && p.streak < 3;
-        p.iceColdStreak = reigning.iceCold.get(p.name);
       }
       document.getElementById("standings-list").innerHTML = standings.length
         ? standings.map((p) => renderStandingsRow(p)).join("")
