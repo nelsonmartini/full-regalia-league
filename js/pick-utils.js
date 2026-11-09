@@ -625,12 +625,7 @@ function standingsFreshnessText(games) {
  * submitted this week" summary without pulling in picks.js's DOM-binding
  * code. Requires js/players.js (LEAGUE_PLAYERS) to already be loaded. */
 async function loadAllPicks() {
-  const { data, error } = await sb.from("picks").select("player_name, pick, snapshot");
-  if (error) {
-    console.error("loadAllPicks failed:", error);
-    return [];
-  }
-  return data;
+  return selectAllRows("picks", "player_name, pick, snapshot");
 }
 
 /** Per-player completion (0-4 per sport) for the currently selected NFL/NCAA

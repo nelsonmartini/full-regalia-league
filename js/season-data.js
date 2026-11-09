@@ -76,14 +76,12 @@ function renderStandingsRowCompact(player, { extraClass = "", avatarSize = 24 } 
     </a>`;
 }
 
-/** Every saved pick, across every player/week. */
+/** Every saved pick, across every player/week. Paginated (selectAllRows,
+ * js/supabase-client.js) so a season that's grown past Supabase's 1000-row
+ * default page cap still returns everything, not a silently truncated
+ * slice. */
 async function loadSeasonPicks() {
-  const { data, error } = await sb.from("picks").select("player_name, game_id, bet_type, pick, snapshot, updated_at");
-  if (error) {
-    console.error("loadSeasonPicks failed:", error);
-    return [];
-  }
-  return data;
+  return selectAllRows("picks", "player_name, game_id, bet_type, pick, snapshot, updated_at");
 }
 
 /** Every game for the season, both sports — grading needs the FINAL score of
