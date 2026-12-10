@@ -1837,10 +1837,14 @@ a.game-card-team:active {
   white-space: normal;
 }
 
+/* Only ever rendered inside .pick-game-summary.is-set (js/picks.js), which
+ * already switches to column/wrap layout for exactly this reason — but this
+ * span's own nowrap+ellipsis was overriding that and clipping the pick
+ * itself ("WKU -2.5 · WKU @ MTSU") mid-word (Neil: "a lot of times it is
+ * cut off"). Letting it wrap instead means the actual bet is always fully
+ * readable, just possibly on two lines instead of one. */
 .pick-game-summary-main {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .pick-game-summary-date {

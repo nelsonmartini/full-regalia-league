@@ -4,6 +4,11 @@
 
 ## Status
 
+- **SHIPPED (2026-12-09): Fixed the pick summary text getting cut off on Picks.** Neil: "where bets are selected... you can actually read the bet you placed - a lot of times it is cut off." Root cause: `.pick-game-summary-main` (the "WKU -2.5 · WKU @ MTSU" text shown in each category header once a pick is made) forced `overflow:hidden; text-overflow:ellipsis; white-space:nowrap` — directly fighting its own parent `.pick-game-summary.is-set`, which already switches to a column/wrap layout for exactly this reason. Longer team names/matchups (bowl games especially, with their often-longer full school names) were getting clipped mid-word.
+  - `css/style.css`: `.pick-game-summary-main` now just inherits `white-space: normal` from its parent instead of forcing single-line truncation — wraps onto a second line when needed instead of clipping.
+  - Verified via Playwright with an intentionally long bowl-style matchup ("Western Kentucky -2.5 · Middle Tennessee @ Western Kentucky") — confirmed the full text renders with zero clipping (`scrollWidth === clientWidth`) across two wrapped lines, screenshot confirms it reads cleanly.
+  - Bumped service worker cache to `full-regalia-shell-v141`.
+
 - **SHIPPED (2026-11-09): CRITICAL — fixed a silent 1000-row cap on every `picks` query, which was undercounting points for 14 of 17 players.** Neil: "audit all player point totals... start with Don, he says he should have more than 30." Investigated and confirmed: Supabase/PostgREST caps an unpaginated `select()` at 1000 rows by default, with no error — it just silently truncates. The `picks` table crossed that line this week (1,040 real rows), so the 40 most-recently-saved picks league-wide were being dropped from EVERY Standings/History/Awards/Player calculation on the site, not just Don's. Don was right: his true total is **33.0**, not the 30.0 the site was showing (3 of his 5 missing picks were hits). This also silently shifted the real leaderboard — **ALEX actually leads at 43.5**, not Emily at 42.0 as displayed. Full before/after impact, confirmed against real production data:
   ```
   Player    Was shown   True total   Player    Was shown   True total
