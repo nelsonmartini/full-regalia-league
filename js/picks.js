@@ -642,6 +642,48 @@ function showConfirmModal(message, { title = "Change this pick?", confirmLabel =
   });
 }
 
+/** Single-button variant of showConfirmModal above, for a popup that's just
+ * reacting to something already done rather than asking permission first —
+ * reuses the same overlay/box so it looks identical, just hides Cancel and
+ * relabels Confirm as the one dismiss button. */
+function showAlertModal(message, { title = "", okLabel = "OK" } = {}) {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById("confirm-modal-overlay");
+    const confirmBtn = document.getElementById("confirm-modal-confirm");
+    const cancelBtn = document.getElementById("confirm-modal-cancel");
+    document.getElementById("confirm-modal-title").textContent = title;
+    document.getElementById("confirm-modal-message").textContent = message;
+    confirmBtn.textContent = okLabel;
+    cancelBtn.style.display = "none";
+    overlay.style.display = "flex";
+
+    function cleanup() {
+      overlay.style.display = "none";
+      cancelBtn.style.display = ""; // restore — showConfirmModal reuses the same two buttons
+      confirmBtn.removeEventListener("click", onOk);
+      overlay.removeEventListener("click", onOverlayClick);
+      resolve();
+    }
+    function onOk() { cleanup(); }
+    function onOverlayClick(e) { if (e.target === overlay) cleanup(); }
+
+    confirmBtn.addEventListener("click", onOk);
+    overlay.addEventListener("click", onOverlayClick);
+  });
+}
+
+// A running joke for Josie (Neil, 2026-12-17): a non-blocking popup after she
+// locks in a pick, at most once per Regalia week for the rest of the season.
+// Purely cosmetic — fires AFTER the pick is already committed/saved, unlike
+// the two nudges below which ask BEFORE committing and can cancel the pick.
+const JOSIE_EYES_POPUP_WEEK_KEY = "frl_josie_eyes_popup_week";
+async function maybeShowJosieEyesPopup(playerName, weekKey) {
+  if (String(playerName).toUpperCase() !== "JOSIE") return;
+  if (!weekKey || localStorage.getItem(JOSIE_EYES_POPUP_WEEK_KEY) === weekKey) return;
+  localStorage.setItem(JOSIE_EYES_POPUP_WEEK_KEY, weekKey);
+  await showAlertModal("Josie, did you open your eyes when you made this pick?", { title: "👀", okLabel: "I was watching, I swear" });
+}
+
 // Two fun nudges on a spread pick (Neil, 2026-10-11), both using
 // showConfirmModal above so they look/feel exactly like the existing
 // "change this pick?" prompt. A few rotating lines each for variety —
@@ -1046,6 +1088,8 @@ async function initPicksPage() {
     if (isChange) {
       await doSave();
     }
+
+    await maybeShowJosieEyesPopup(select.value, `${sportWeeks.nfl || ""}|${sportWeeks.cfb || ""}`);
   });
 
   async function doSave() {

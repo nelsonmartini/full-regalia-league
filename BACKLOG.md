@@ -4,6 +4,10 @@
 
 ## Status
 
+- **SHIPPED (2026-12-17): Josie-specific running joke popup on Picks.** Neil: "I'd like a pop up that says 'Josie, did you open your eyes when you made this pick?' to appear after she makes a pick -- doesn't have to be all of them but just 1 a week for the rest of the season."
+  - `js/picks.js`: new `showAlertModal()` — single-button variant of the existing `showConfirmModal()`, reuses the same branded overlay/card (same cursive title, same button styling as every other popup on the site), just hides Cancel. New `maybeShowJosieEyesPopup(playerName, weekKey)` fires it once she locks in any pick — checked only for JOSIE, gated by a `localStorage` flag keyed to the Regalia week so it shows at most once per week, indefinitely (no end date). Purely cosmetic: fires AFTER the pick is already committed, never blocks or changes anything, unlike the Other-conference/hot-team nudges which ask BEFORE committing.
+  - Bumped service worker cache to `full-regalia-shell-v142`.
+
 - **SHIPPED (2026-12-09): Fixed the pick summary text getting cut off on Picks.** Neil: "where bets are selected... you can actually read the bet you placed - a lot of times it is cut off." Root cause: `.pick-game-summary-main` (the "WKU -2.5 · WKU @ MTSU" text shown in each category header once a pick is made) forced `overflow:hidden; text-overflow:ellipsis; white-space:nowrap` — directly fighting its own parent `.pick-game-summary.is-set`, which already switches to a column/wrap layout for exactly this reason. Longer team names/matchups (bowl games especially, with their often-longer full school names) were getting clipped mid-word.
   - `css/style.css`: `.pick-game-summary-main` now just inherits `white-space: normal` from its parent instead of forcing single-line truncation — wraps onto a second line when needed instead of clipping.
   - Verified via Playwright with an intentionally long bowl-style matchup ("Western Kentucky -2.5 · Middle Tennessee @ Western Kentucky") — confirmed the full text renders with zero clipping (`scrollWidth === clientWidth`) across two wrapped lines, screenshot confirms it reads cleanly.
