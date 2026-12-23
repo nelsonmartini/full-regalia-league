@@ -1309,10 +1309,11 @@ a.game-card-team:active {
  * grids agree on the same column width regardless of content. */
 .standings-row {
   display: grid;
-  grid-template-columns: 32px 32px 1fr 64px 52px 56px;
+  grid-template-columns: 28px 30px 1fr 64px 52px 62px;
   align-items: center;
   gap: 10px;
   padding: 10px 4px;
+  min-height: 58px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1322,10 +1323,14 @@ a.game-card-team:active {
 
 .standings-row:last-child { border-bottom: none; }
 
+.standings-leaderboard-card .card-title {
+  margin-bottom: 4px;
+}
+
 .standings-header-row {
   display: grid;
-  grid-template-columns: 32px 32px 1fr 64px 52px 56px;
-  align-items: center;
+  grid-template-columns: 28px 30px 1fr 64px 52px 62px;
+  align-items: end;
   gap: 10px;
   padding: 0 4px 6px;
   border-bottom: 1px solid var(--border);
@@ -1336,6 +1341,7 @@ a.game-card-team:active {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
+  line-height: 1.25;
   color: var(--text-faint);
   text-align: center;
 }

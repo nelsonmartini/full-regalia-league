@@ -4,6 +4,13 @@
 
 ## Status
 
+- **SHIPPED (2026-12-23): Standings leaderboard polish round 2 — header text + title spacing.** Neil: "can we clean up and better align the leaderboard table so it looks more polished" → "i meant headers in the leaderboard table... it still doesnt look good" → "the table title 'Full Leaderboard' is out of line? a lot of blank space?" (confirmed via follow-up: too much vertical gap, not horizontal alignment).
+  - `standings.html`: header labels shortened from the full phrases to short, symmetric labels — "Points" / "Win %" / "Crown %" — since no CSS trick made a 26-character "% Chance to Win the Crown" header sit flush next to 5-6 character ones in equally narrow fixed columns. Full description moved into a `title` tooltip on the Crown % header.
+  - Added `standings-leaderboard-card` class to the leaderboard's `.card` wrapper so a spacing override doesn't leak to other cards site-wide.
+  - `css/style.css`: `.standings-leaderboard-card .card-title { margin-bottom: 4px; }` (down from the shared `.card-title`'s default 12px) closes the gap between "Full Leaderboard" and the header row. Deleted the now-unused `.standings-header-label-crown` class left over from the rejected full-text header attempt.
+  - Verified against real 17-player data via a static Playwright render (network-free harness, real fetched standings injected directly).
+  - Bumped service worker cache to `full-regalia-shell-v146`.
+
 - **SHIPPED (2026-12-22): Standings styling tweaks.** Neil: move the avatar left and smaller, bolder "Season Point Total" header, full header labels ("Season Win %", "% Chance to Win the Crown"), Crown % values italicized.
   - `js/season-data.js`: avatar shrunk 32px → 26px.
   - `css/style.css`: `.standings-row > .avatar { justify-self: start }` so the smaller avatar sits flush-left instead of centered in its column; new `.standings-header-label-bold` for the Season Point Total header; `.standings-crownpct` now italic (kept the same blue).
