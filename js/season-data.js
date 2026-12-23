@@ -48,6 +48,7 @@ function renderStandingsRow(player) {
       <div class="standings-name">${titleCase(player.name)}${streakBadgeHtml(player.streak)}${awardIconsHtml(player)}</div>
       <div class="standings-points">${player.points}</div>
       <div class="standings-winpct">${player.winPct.toFixed(1)}%</div>
+      <div class="standings-crownpct" title="Simulated chance of finishing #1, based on each player's own season hit rate">${player.championshipPct != null ? player.championshipPct.toFixed(1) + "%" : "—"}</div>
     </a>`;
 }
 
@@ -140,6 +141,85 @@ function computeStandings(gradedPicks, players) {
   });
 
   return sorted;
+}
+
+/** Monte Carlo "% chance to win the Crown" — simulates the rest of the
+ * season thousands of times and counts how often each player ends up with
+ * the single highest point total. Every remaining/undecided pick (already
+ * saved but not yet graded, AND not-yet-made for future weeks) is treated
+ * as a coin flip using that player's OWN season hit rate so far — not a
+ * flat 50/50 (Neil, 2026-12-22: "use the players win%"). Ties for the Crown
+ * split the win credit evenly across however many players tied, rather
+ * than crowning one at random — the statistically honest way to count a
+ * tie, and costs nothing extra to compute either way.
+ *
+ * `standings` is computeStandings()'s own output (reused for each player's
+ * current points/hits/graded) and `regaliaWeeks` is buildRegaliaWeeks()'s
+ * default (includeCompleted:false) list — the same "what's still ahead"
+ * view the Picks page itself uses, so this always lines up with what's
+ * actually left to play. Runs entirely client-side (plain Math.random()
+ * loops) — no server, no API calls, no added cost to anything. */
+function computeChampionshipOdds(gradedPicks, standings, regaliaWeeks, { simulations = 10000 } = {}) {
+  const names = standings.map((p) => p.name);
+
+  const undecidedByName = new Map(names.map((n) => [n, 0]));
+  // Already-saved picks whose game hasn't finished yet — one Bernoulli
+  // trial each, same as a not-yet-made future pick below.
+  for (const gp of gradedPicks) {
+    if (gp.result != null) continue;
+    if (!undecidedByName.has(gp.player_name)) continue;
+    undecidedByName.set(gp.player_name, undecidedByName.get(gp.player_name) + 1);
+  }
+
+  // Slots nobody's filled in at all yet, for every week still ahead —
+  // assumes everyone keeps playing every remaining week at full
+  // participation (4 NFL + 4 NCAA, or just 4 if one sport's not linked
+  // that week yet), the only sane assumption with no way to know who'll
+  // actually submit picks for a week that hasn't happened yet.
+  for (const week of regaliaWeeks) {
+    const expected = expectedPickTotal({ nfl: week.nflWeekKey, cfb: week.cfbWeekKey });
+    if (expected === 0) continue;
+    const filledByName = new Map(names.map((n) => [n, 0]));
+    for (const gp of gradedPicks) {
+      if (!filledByName.has(gp.player_name)) continue;
+      const key = weekBucketKeyFromSnapshot(gp.snapshot);
+      if (key === week.nflWeekKey || key === week.cfbWeekKey) {
+        filledByName.set(gp.player_name, filledByName.get(gp.player_name) + 1);
+      }
+    }
+    for (const name of names) {
+      const remaining = Math.max(0, expected - filledByName.get(name));
+      undecidedByName.set(name, undecidedByName.get(name) + remaining);
+    }
+  }
+
+  // Each player's own season hit rate stands in for "odds of hitting any
+  // one future pick" — a brand new player with zero graded picks yet falls
+  // back to an even coin flip, the only neutral option with no track
+  // record to go on.
+  const hitRateByName = new Map(standings.map((p) => [p.name, p.graded ? p.hits / p.graded : 0.5]));
+  const basePoints = new Map(standings.map((p) => [p.name, p.points]));
+  const winCountByName = new Map(names.map((n) => [n, 0]));
+
+  for (let sim = 0; sim < simulations; sim++) {
+    let best = -Infinity;
+    const totals = new Map();
+    for (const name of names) {
+      let total = basePoints.get(name);
+      const trials = undecidedByName.get(name);
+      const p = hitRateByName.get(name);
+      for (let i = 0; i < trials; i++) {
+        if (Math.random() < p) total += 1;
+      }
+      totals.set(name, total);
+      if (total > best) best = total;
+    }
+    const winners = names.filter((n) => totals.get(n) === best);
+    const credit = 1 / winners.length;
+    for (const n of winners) winCountByName.set(n, winCountByName.get(n) + credit);
+  }
+
+  return new Map(names.map((n) => [n, (winCountByName.get(n) / simulations) * 100]));
 }
 
 /** Current consecutive-hit streak, walking backwards from the most recently

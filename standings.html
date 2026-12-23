@@ -50,6 +50,7 @@
       <div></div>
       <div class="standings-header-label">Season Total</div>
       <div class="standings-header-label">Win %</div>
+      <div class="standings-header-label" title="Simulated chance of finishing #1, based on each player's own season hit rate">Crown %</div>
     </div>
     <div id="standings-list"><div class="empty-state">Loading standings…</div></div>
   </div>
@@ -112,6 +113,15 @@
       const reigning = reigningAwardWinners(computeAllWeeklyAwards(graded, games));
       for (const p of standings) {
         p.isDumbass = reigning.dumbass.has(p.name);
+      }
+
+      // "Crown %" — simulated chance of finishing #1 (Neil, 2026-12-22).
+      // Same "what's still ahead" week list the Picks page itself uses, so
+      // this always lines up with what's actually left to play.
+      const regaliaWeeks = buildRegaliaWeeks({ nfl: games.filter((g) => g.sport === "nfl"), cfb: games.filter((g) => g.sport === "cfb") });
+      const championshipPct = computeChampionshipOdds(graded, standings, regaliaWeeks);
+      for (const p of standings) {
+        p.championshipPct = championshipPct.get(p.name);
       }
       document.getElementById("standings-list").innerHTML = standings.length
         ? standings.map((p) => renderStandingsRow(p)).join("")
