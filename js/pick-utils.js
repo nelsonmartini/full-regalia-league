@@ -292,18 +292,50 @@ function pickLabel(pick) {
  * change; it only fixes the callers that were comparing across sports. */
 function weekBucketKeyFromSnapshot(snapshot) {
   if (!snapshot) return null;
+  if (snapshot.sport === "cfb" && snapshot.seasonType === 3) return `cfb-cw${calendarWeekKey(snapshot.date)}`;
   return snapshot.week != null ? `${snapshot.sport}-w${snapshot.seasonType ?? "x"}-${snapshot.week}` : `${snapshot.sport}-d${snapshot.date?.slice(0, 10)}`;
+}
+
+/** The site's own Thursday-through-Wednesday "Full Regalia Week" cadence,
+ * keyed by that window's Thursday (local calendar date, YYYY-MM-DD).
+ * Needed because ESPN tags CFB's ENTIRE postseason — every bowl, the full
+ * 12-team CFP, the National Championship — under one single
+ * seasontype=3/week=1 bucket spanning mid-December to late January
+ * (confirmed real, 2026-12-09). Using that provider week number as-is in
+ * weekBucketKey/weekBucketKeyFromSnapshot below made the whole postseason
+ * one giant "Regalia Week" that never finished until the National
+ * Championship did — Neil caught this live (2026-12-22): "the weeks for
+ * the NCAA season seem off... should be by Full Regalia weeks, Thursday
+ * thru Wednesday." Bucketing postseason games by real calendar week instead
+ * gives each bowl/round its own week, same cadence as the rest of the
+ * season, and also makes each one pair correctly with its nearest NFL week
+ * (buildRegaliaWeeks' 10-day matching window couldn't work sensibly against
+ * one 6-week-wide CFB bucket). NFL needs no such fix — its own week numbers
+ * already split cleanly through the Super Bowl. */
+function calendarWeekKey(dateStr) {
+  const d = new Date(dateStr);
+  const sinceThursday = (d.getDay() + 7 - 4) % 7; // Thu=4 in JS's 0=Sun..6=Sat
+  const thursday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - sinceThursday);
+  const y = thursday.getFullYear();
+  const m = String(thursday.getMonth() + 1).padStart(2, "0");
+  const day = String(thursday.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 function weekGroupLabel(snapshot) {
   if (!snapshot) return "Unknown week";
-  if (snapshot.week) {
+  // CFB postseason: every bowl/CFP/title game shares ESPN's same raw "Week
+  // 1" tag (see calendarWeekKey above) — repeating that here would label a
+  // bunch of actually-different weeks identically. Falls through to the
+  // date-based label below instead, same as a game with no week number at
+  // all.
+  if (snapshot.week && !(snapshot.sport === "cfb" && snapshot.seasonType === 3)) {
     const prefix = SEASON_PHASE_PREFIX[snapshot.seasonType] ?? "";
     return `${sportLabel(snapshot.sport)} · ${prefix}Week ${snapshot.week}`;
   }
   try {
     const d = new Date(snapshot.date);
-    return `Week of ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+    return `${sportLabel(snapshot.sport)} · Week of ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
   } catch {
     return "Unknown week";
   }
@@ -319,6 +351,7 @@ function statusBadge(result) {
 /** Sport-prefixed for the same reason as weekBucketKeyFromSnapshot above —
  * keep both in sync if either changes. */
 function weekBucketKey(game) {
+  if (game.sport === "cfb" && game.seasonType === 3) return `cfb-cw${calendarWeekKey(game.date)}`;
   return game.week != null ? `${game.sport}-w${game.seasonType ?? "x"}-${game.week}` : `${game.sport}-d${game.date?.slice(0, 10)}`;
 }
 
@@ -466,6 +499,7 @@ function buildRegaliaWeeks(allGamesBySport, { includeCompleted = false } = {}) {
       nflSeasonType: nfl.seasonType,
       cfbWeekKey: cfbMatch?.key ?? null,
       cfbWeekNumber: cfbMatch?.weekNumber ?? null,
+      cfbSeasonType: cfbMatch?.seasonType ?? null,
       startDate: nfl.startDate,
       endDate: nfl.endDate,
       // A Regalia Week still counts as current as long as EITHER leg
@@ -494,6 +528,7 @@ function buildRegaliaWeeks(allGamesBySport, { includeCompleted = false } = {}) {
       nflSeasonType: null,
       cfbWeekKey: cfb.key,
       cfbWeekNumber: cfb.weekNumber,
+      cfbSeasonType: cfb.seasonType,
       startDate: cfb.startDate,
       endDate: cfb.endDate,
       hasPickable: cfb.hasPickable,

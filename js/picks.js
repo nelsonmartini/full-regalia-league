@@ -592,7 +592,13 @@ function renderWeekPickerList(container, regaliaWeeks, selectedIndex, currentInd
     .map((week, i) => {
       const badge = i === currentIndex ? `<span class="badge live">Current</span>` : i === currentIndex + 1 ? `<span class="badge next">Next</span>` : "";
       const nflText = week.nflWeekNumber != null ? `NFL: Week ${week.nflWeekNumber}` : `NFL: not posted yet`;
-      const cfbText = week.cfbWeekNumber != null ? `NCAA: Week ${week.cfbWeekNumber}` : `NCAA: not posted yet`;
+      // ESPN tags every bowl/CFP/title game with the same raw "Week 1" —
+      // repeating that for each split-out postseason Regalia Week would just
+      // relabel the exact confusion this split was meant to fix. Calendar
+      // weeks (js/pick-utils.js's calendarWeekKey) built these buckets by real
+      // date, so showing that date range here instead reads correctly.
+      const cfbText =
+        week.cfbWeekKey == null ? `NCAA: not posted yet` : week.cfbSeasonType === 3 ? `NCAA: Bowls/Playoffs` : `NCAA: Week ${week.cfbWeekNumber}`;
       return `
         <div class="week-picker-row${i === selectedIndex ? " selected" : ""}" data-week-index="${i}">
           <div class="week-picker-row-title">${regaliaWeekTitle(week)} ${badge}</div>
