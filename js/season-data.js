@@ -44,7 +44,7 @@ function renderStandingsRow(player) {
   return `
     <a class="standings-row${rankClass}" href="player.html?name=${encodeURIComponent(player.name)}" style="cursor:pointer">
       <div class="standings-rank${player.tied ? " standings-rank-tied" : ""}">${rankDisplay}</div>
-      ${avatarHtml(player.name, 32)}
+      ${avatarHtml(player.name, 26)}
       <div class="standings-name">${titleCase(player.name)}${streakBadgeHtml(player.streak)}${awardIconsHtml(player)}</div>
       <div class="standings-points">${player.points}</div>
       <div class="standings-winpct">${player.winPct.toFixed(1)}%</div>

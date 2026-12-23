@@ -1316,6 +1316,10 @@ a.game-card-team:active {
   border-bottom: 1px solid var(--border);
 }
 
+.standings-row > .avatar {
+  justify-self: start;
+}
+
 .standings-row:last-child { border-bottom: none; }
 
 .standings-header-row {
@@ -1334,6 +1338,11 @@ a.game-card-team:active {
   letter-spacing: 0.03em;
   color: var(--text-faint);
   text-align: center;
+}
+
+.standings-header-label-bold {
+  font-weight: 900;
+  color: var(--text);
 }
 
 .standings-rank {
@@ -1418,6 +1427,7 @@ a.game-card-team:active {
 .standings-crownpct {
   font-size: 11.5px;
   font-weight: 700;
+  font-style: italic;
   color: var(--accent-2);
   text-align: center;
   min-width: 50px;

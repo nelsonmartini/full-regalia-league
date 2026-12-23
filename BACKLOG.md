@@ -4,6 +4,12 @@
 
 ## Status
 
+- **SHIPPED (2026-12-22): Standings styling tweaks.** Neil: move the avatar left and smaller, bolder "Season Point Total" header, full header labels ("Season Win %", "% Chance to Win the Crown"), Crown % values italicized.
+  - `js/season-data.js`: avatar shrunk 32px → 26px.
+  - `css/style.css`: `.standings-row > .avatar { justify-self: start }` so the smaller avatar sits flush-left instead of centered in its column; new `.standings-header-label-bold` for the Season Point Total header; `.standings-crownpct` now italic (kept the same blue).
+  - `standings.html`: header labels updated to the full requested text.
+  - Bumped service worker cache to `full-regalia-shell-v145`.
+
 - **SHIPPED (2026-12-22): "Crown %" column on Standings — simulated odds of winning the season.** Neil: "could we update the standings tab to add a column with some sort of '% Chance to Win the Crown'... use the players win%, don't use 50/50."
   - `js/season-data.js`: new `computeChampionshipOdds(gradedPicks, standings, regaliaWeeks)` runs a 10,000-trial Monte Carlo of the rest of the season. Every undecided pick — already saved but not yet graded, plus not-yet-made slots for every week still ahead (assumes full 4/8-pick participation each remaining week, the only sane assumption with no way to know who'll actually submit) — is simulated as a coin flip using that specific player's OWN season hit rate (hits ÷ graded), not a flat 50/50. A brand-new player with zero graded picks falls back to an even 50% (no track record to use). Ties for the Crown in any one simulated run split the win credit evenly across however many players tied, rather than picking one at random.
   - Runs entirely client-side (plain `Math.random()` loops, no server/API involved) — confirmed ~600ms for 10,000 simulations against the real live roster, negligible cost.
