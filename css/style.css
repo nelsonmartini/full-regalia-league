@@ -1496,6 +1496,7 @@ a.game-card-team:active {
   grid-template-columns: 22px 18px 1fr auto;
   gap: 5px;
   padding: 4px 0;
+  min-height: auto;
 }
 
 .standings-row-split .standings-name {

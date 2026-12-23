@@ -4,6 +4,10 @@
 
 ## Status
 
+- **SHIPPED (2026-12-23): Fixed Home page's mini Standings widget getting too spaced out.** Neil: "the season standings table on the home page looks too spaced out -- I liked how that was before." Root cause: the `min-height: 58px` added to `.standings-row` as part of the full Standings page's row-height fix (previous entry below) is a shared base class — the Home page's compact 3-row preview (`.standings-row-split`) reuses `.standings-row` and had no override, so it inherited the taller full-page row height.
+  - `css/style.css`: added `min-height: auto;` to `.standings-row-split`, restoring the original tight compact-row height without touching the full Standings page.
+  - Bumped service worker cache to `full-regalia-shell-v147`.
+
 - **SHIPPED (2026-12-23): Standings leaderboard polish round 2 — header text + title spacing.** Neil: "can we clean up and better align the leaderboard table so it looks more polished" → "i meant headers in the leaderboard table... it still doesnt look good" → "the table title 'Full Leaderboard' is out of line? a lot of blank space?" (confirmed via follow-up: too much vertical gap, not horizontal alignment).
   - `standings.html`: header labels shortened from the full phrases to short, symmetric labels — "Points" / "Win %" / "Crown %" — since no CSS trick made a 26-character "% Chance to Win the Crown" header sit flush next to 5-6 character ones in equally narrow fixed columns. Full description moved into a `title` tooltip on the Crown % header.
   - Added `standings-leaderboard-card` class to the leaderboard's `.card` wrapper so a spacing override doesn't leak to other cards site-wide.
